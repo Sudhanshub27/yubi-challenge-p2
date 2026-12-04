@@ -11,5 +11,5 @@ RUN pip install --no-cache-dir --default-timeout=120 --retries 5 -r requirements
 
 COPY . .
 
-# Default: full evaluation + benchmark on freshly generated out-of-sample data.
-CMD ["python", "-m", "valuation"]
+# Default: full evaluation + benchmark + self-contained HTML report on freshly generated out-of-sample data.
+CMD ["python", "-m", "valuation", "--html"]

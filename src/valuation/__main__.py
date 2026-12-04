@@ -66,7 +66,7 @@ def cmd_run(a) -> None:
         r, val = u.records[i], v.value([u.records[i]])[0]
         print(f"  {RATINGS[r.rating-1]:4s} {SECTORS[r.sector]:13s} mat={r.bond.maturity} cpn={r.bond.coupon:.3%} "
               f"idle={r.days_since_trade:5.0f}d -> {val.price_lo:7.2f} | {val.price_pt:7.2f} | {val.price_hi:7.2f}")
-    print(f"\nEvaluation {rep['runtime_sec']:.1f}s. Outputs in ./{a.out}/{html_note}  (more: `value`, `multiseed`)")
+    print(f"\nEvaluation {rep['runtime_sec']:.1f}s. Outputs in ./{a.out}/{html_note}  (more: `value`, `multiseed`, `ui`)")
 
 
 def cmd_value(a) -> None:

@@ -1,6 +1,6 @@
 IMAGE ?= yubi-p2
 
-.PHONY: run test local value seeds sample docker-test ui
+.PHONY: run test local value seeds sample docker-test ui docker-ui
 
 # One-command end-to-end run (build + evaluation + benchmark + sample valuations), ~1 min.
 run:
@@ -30,3 +30,6 @@ docker-test:
 
 ui:
 	PYTHONPATH=src python -m valuation ui
+
+docker-ui:
+	docker build -t $(IMAGE) . && docker run --rm -p 8000:8000 -v $(CURDIR)/results:/app/results $(IMAGE) python -m valuation ui --host 0.0.0.0 --port 8000
