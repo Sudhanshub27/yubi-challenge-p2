@@ -7,8 +7,9 @@ built from comparable liquid bonds, with a finite-sample coverage guarantee.
 
 ```bash
 make run          # docker build + run end-to-end (~1 min); writes ./results/
-make test         # 72 unit / edge-case / invariant tests (~58 s)
+make test         # 73 unit / edge-case / invariant tests (~58 s)
 make local        # same pipeline without Docker
+make ui           # interactive web workbench on http://127.0.0.1:8000
 make value INPUT=data/sample_bonds.csv   # value your own bonds -> results/valuations.csv
 make seeds        # 20-seed mean/std + paired tests -> results/multiseed.md (~4 min, resumable)
 ```

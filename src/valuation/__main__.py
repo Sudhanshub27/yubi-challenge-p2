@@ -100,6 +100,11 @@ def cmd_sample(a) -> None:
     print(f"wrote {a.output}")
 
 
+def cmd_ui(a) -> None:
+    from .ui import serve_ui
+    serve_ui(host=a.host, port=a.port, seed=a.seed)
+
+
 def main() -> None:
     top = argparse.ArgumentParser(description="Illiquid bond valuation with calibrated uncertainty")
     sub = top.add_subparsers(dest="cmd")
@@ -131,6 +136,11 @@ def main() -> None:
     s = sub.add_parser("make-sample", help="write a sample input CSV")
     s.add_argument("--output", default="data/sample_bonds.csv")
     s.set_defaults(fn=cmd_sample)
+    u = sub.add_parser("ui", help="launch interactive local web workbench")
+    u.add_argument("--host", default="127.0.0.1")
+    u.add_argument("--port", type=int, default=8000)
+    u.add_argument("--seed", type=int, default=7)
+    u.set_defaults(fn=cmd_ui)
 
     argv = sys.argv[1:]
     if not argv or argv[0].startswith("-"):

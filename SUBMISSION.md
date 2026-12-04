@@ -17,7 +17,7 @@ Bonds that rarely trade lack reliable market prices. We infer fair clean prices 
 Trade-offs: predicting spread keeps pricing maths exact and target stationary; conformal calibration uses a held-out split for distribution-free finite-sample coverage.
 
 ## 3. User Interface Design
-CLI/CSV (`value`, `run`, `multiseed`) with `--settle`, `--curve-*`, `--recency-split`, `--mondrian-by`, and `--html` generating self-contained `results/report.html` (inline SVG calibration curve, ablation table, ESS KPI, C/D bars).
+CLI/CSV (`value`, `run`, `multiseed`), `--html` generating `results/report.html` (SVG calibration curve, ablation table, ESS, C/D bars), and zero-dependency `ui` web workbench (live bond pricer, liquidity sweep, CSV upload, stress simulator).
 
 ## 4. System Architecture & Technical Approach
 **Formulation.** s(x) = y(x) - g(T), g = Nelson-Siegel zero curve. P(y) = sum CF_k (1+y/f)^-(w+k) - accrued, strictly decreasing in y.
