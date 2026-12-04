@@ -34,16 +34,17 @@ synthetic.py   hidden spread process -> bonds, true spreads, "recently traded" l
     |
 features.py    term sheet + liquidity features
     |
-models.py      QuantileBank: 13 gradient-boosted quantile regressors (spread, bps)
+models.py      QuantileBank: 13 gradient-boosted quantile regressors (monotone rating, arbitrary alpha)
     |
-conformal.py   CQR; covariate-shift weighting (logistic density ratio); optional Mondrian (per-liquidity bucket)
+conformal.py   CQR; OOF logistic density-ratio weighting + ESS; liquidity/sector Mondrian; streaming window
     |
-engine.py      spread interval -> yield (benchmark curve + spread) -> clean price interval
+engine.py      spread interval -> yield (benchmark curve + spread) -> vectorized clean price interval
     |
-pricing.py     deterministic price <-> yield, duration, convexity   (cashflows.py, daycount.py, curve.py)
+pricing.py     deterministic price <-> yield, duration, convexity   (cashflows.py cached, daycount.py, curve.py)
     |
 evaluate.py    A i.i.d.  B illiquid shift  C regime stress  D hard world (+ live recalibration), ablations
-multiseed.py   mean/std/paired t over seeds          benchmark.py   latency percentiles, throughput
+multiseed.py   mean/std/paired t over seeds   |   benchmark.py   latency/throughput
+report_html.py self-contained results/report.html (--html)   |   ui.py   web workbench (`make ui` / `make docker-ui`)
 ```
 
 ## Layout

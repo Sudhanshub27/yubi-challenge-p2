@@ -26,8 +26,8 @@ CLI/CSV (`value`, `run`, `multiseed`), `--html` generating `results/report.html`
 **Pricing.** Brent price-to-yield, vectorised batch discounting, cached EOM-aware schedules (30E/360, ACT/365F, ACT/ACT).
 
 ## 5. Invariants, Concurrency & Edge Conditions
-Tested invariants: price_lo <= price_pt <= price_hi; spreads >= 0; no quantile crossing; price strictly decreasing in yield; par bond on coupon date = 100; zero-coupon closed form; price-yield round trip < 1e-10; price-space coverage == spread-space coverage; seed determinism; uniform-weight conformal == standard split conformal; Mondrian per-bucket coverage; every bond basis is a real enum member.
-Edge cases: settlement on coupon date, matured bonds, 3-day maturity, zero-coupon, negative yields, 40-year bond flagged out-of-support, malformed CSV rows (line-numbered errors), regime shock. Inference is read-only, so concurrent calls are safe.
+Tested invariants: 0 <= spread_lo <= spread_pt <= spread_hi; price_lo <= price_pt <= price_hi; no quantile crossing or negative-q CQR inversion; monotone spread vs rating; price strictly decreasing in yield; par bond = 100; zero-coupon closed form; price-yield round trip < 1e-10; price coverage == spread coverage; seed determinism; uniform-weight == split conformal; liquidity/sector Mondrian per-bucket coverage; real `DayCount` enums.
+Edge cases: coupon-date settlement, matured bonds, 3-day maturity, zero-coupon, negative yields, extreme size/coupon/40-year out-of-support flags, CSV `NaN`/`Inf`/duplicate-ID/truncated-row rejection, HTML/UI endpoints, regime shock. Inference is read-only, so concurrent calls are safe.
 
 ## 6. Empirical Benchmarks & Performance Metrics
 Environment: Python 3.12, one CPU core, 20 seeds, 8,000 synthetic bonds each (heavy-tailed, liquidity-dependent noise), target 90%. Mean ± std:
