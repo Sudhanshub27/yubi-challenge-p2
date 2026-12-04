@@ -33,6 +33,7 @@ def test_ui_server_html_price_csv_and_stress_endpoints(tmp_path):
                     "f-size", "f-sec", "f-days", "f-trades", "f-shift", "f-alpha", "f-mode"):
             assert fid in html
         assert "addEventListener('change'" in html or 'addEventListener("change"' in html
+        assert "setActiveBtn" in html and "btn-illiquid" in html and "btn-liquid" in html
 
         status, _, body = _req(f"{base}/api/state")
         state = json.loads(body)

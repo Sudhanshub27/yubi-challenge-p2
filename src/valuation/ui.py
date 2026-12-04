@@ -110,9 +110,9 @@ UI_HTML = r"""<!DOCTYPE html>
         </select>
       </label>
       <div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;">
-        <button class="primary" onclick="priceLive()">Price Bond</button>
-        <button class="secondary" onclick="loadPreset('illiquid')">Illiquid BBB Preset</button>
-        <button class="secondary" onclick="loadPreset('liquid')">Liquid AAA Preset</button>
+        <button id="btn-custom" class="primary" onclick="setActiveBtn('btn-custom'); priceLive()">Price Bond</button>
+        <button id="btn-illiquid" class="secondary" onclick="loadPreset('illiquid')">Illiquid BBB Preset</button>
+        <button id="btn-liquid" class="secondary" onclick="loadPreset('liquid')">Liquid AAA Preset</button>
       </div>
     </div>
 
@@ -193,6 +193,13 @@ function showTab(name, btn) {
   document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
   if (btn) btn.classList.add('active');
 }
+function setActiveBtn(activeId) {
+  for (const id of ['btn-custom', 'btn-illiquid', 'btn-liquid']) {
+    const el = document.getElementById(id);
+    el.classList.toggle('primary', id === activeId);
+    el.classList.toggle('secondary', id !== activeId);
+  }
+}
 function loadPreset(kind) {
   if (kind === 'illiquid') {
     document.getElementById('f-rating').value = 'BBB';
@@ -200,12 +207,14 @@ function loadPreset(kind) {
     document.getElementById('f-days').value = 240;
     document.getElementById('f-trades').value = 0;
     document.getElementById('f-size').value = 120;
+    setActiveBtn('btn-illiquid');
   } else {
     document.getElementById('f-rating').value = 'AAA';
     document.getElementById('f-sector').value = 'Banking';
     document.getElementById('f-days').value = 3;
     document.getElementById('f-trades').value = 18;
     document.getElementById('f-size').value = 2500;
+    setActiveBtn('btn-liquid');
   }
   document.getElementById('lbl-days').textContent = document.getElementById('f-days').value;
   priceLive();
@@ -236,6 +245,7 @@ function renderSweepSvg(pts) {
 }
 let reqSeq = 0, debounceTimer = null;
 function schedulePrice(immediate) {
+  setActiveBtn('btn-custom');
   document.getElementById('lbl-days').textContent = document.getElementById('f-days').value;
   document.getElementById('lbl-shift').textContent = document.getElementById('f-shift').value;
   clearTimeout(debounceTimer);
