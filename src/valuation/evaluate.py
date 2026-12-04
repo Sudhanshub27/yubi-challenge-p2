@@ -18,7 +18,7 @@ from .conformal import ConformalCQR, DensityRatio, MondrianCQR, effective_sample
 from .engine import Valuer
 from .features import LIQ_COL, build_features
 from .metrics import coverage, coverage_by_group, mae, summarize
-from .synthetic import generate_universe
+from .synthetic import generate_universe, generate_universe_factor
 
 LEVELS = (0.5, 0.6, 0.7, 0.8, 0.9, 0.95)
 
@@ -46,8 +46,10 @@ def _gaussian_baseline(med_cal, y_cal, X_cal, med_t, X_t, alpha):
     return med_t - z * s, med_t, med_t + z * s
 
 
-def _variants(bank, tr, X, y, cal, target, alpha, ratio, include_shift: bool, w_cal_override=None):
-    X_cal, y_cal, X_t = X[cal], y[cal], X[target]
+def _variants(bank, tr, X, y, cal, target, alpha, ratio, include_shift: bool, w_cal_override=None,
+              X_target_override=None):
+    X_cal, y_cal = X[cal], y[cal]
+    X_t = X[target] if X_target_override is None else X_target_override
     lo_c, med_c, hi_c = bank.interval(X_cal, alpha)
     lo_t, med_t, hi_t = bank.interval(X_t, alpha)
     g_c, g_t = X_cal[:, LIQ_COL], X_t[:, LIQ_COL]
@@ -159,6 +161,30 @@ def run_evaluation(n: int = 12000, seed: int = 7, alpha: float = 0.10, out_dir: 
                                  **_regime_test(plain, "stress", seed + 1000, alpha, stress_n)}
     report["D_hard_world"] = {"shock": "sector shocks N(0,25bps) + 3% outliers",
                               **_regime_test(plain, "hard", seed + 2000, alpha, stress_n)}
+
+    # ---- E: misspecified factor generator + live recalibration -----------------------------
+    uf = generate_universe_factor(stress_n, seed + 3000)
+    Xf, yf = build_features(uf.records, uf.schedules, uf.curve), uf.true_spread_bps
+    obs_f = np.flatnonzero(uf.observed)
+    fresh_f = obs_f[:min(300, len(obs_f))]
+    rest_f = np.setdiff1d(np.arange(len(yf)), fresh_f)
+    ratio_e = DensityRatio()
+    w_cal_e = ratio_e.fit_oof(X[np.r_[tr, cal]], Xf[rest_f], seed=seed)[len(tr):]
+    var_e, _ = _variants(bank, tr, X, y, cal, None, alpha, ratio_e, include_shift=True,
+                         w_cal_override=w_cal_e, X_target_override=Xf[rest_f])
+    v_e = Valuer(uf.curve, uf.settle, alpha, plain.seed, mondrian=plain.mondrian)
+    v_e.bank, v_e.conformal = plain.bank, copy.deepcopy(plain.conformal)
+    before_e = coverage(yf[rest_f], *v_e.predict_spreads(Xf[rest_f])[::2])
+    v_e.recalibrate(Xf[fresh_f], yf[fresh_f])
+    lo_e2, med_e2, hi_e2, _ = v_e.predict_spreads(Xf[rest_f])
+    report["E_misspecified_generator"] = {
+        "shock": "factor-driven DGP + rare jumps (misspecified)",
+        **{k: _summ(yf[rest_f], v[0], v[2], v[1], alpha, Xf[rest_f, LIQ_COL]) for k, v in var_e.items()},
+        "coverage_before_recalibration": before_e,
+        "coverage_after_recalibration": coverage(yf[rest_f], lo_e2, hi_e2),
+        "mae_bps": mae(yf[rest_f], med_e2),
+        "n_fresh_labels": int(len(fresh_f)),
+    }
 
     report["runtime_sec"] = time.perf_counter() - t0
     if out_dir:

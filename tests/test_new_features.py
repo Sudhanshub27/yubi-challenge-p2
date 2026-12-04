@@ -244,3 +244,35 @@ def test_cli_value_custom_settle_curve_and_recency_split(tmp_path):
     meta = json.loads(res.stdout)
     assert meta["model_source"] == "csv_labels"
     assert (out_dir / "valuations.csv").exists()
+
+
+def test_generate_universe_factor_finite_deterministic_and_independent():
+    from valuation.daycount import DayCount
+    from valuation.synthetic import generate_universe_factor
+
+    a = generate_universe_factor(300, seed=5)
+    b = generate_universe_factor(300, seed=5)
+    c = generate_universe_factor(300, seed=6)
+    base = generate_universe(300, seed=5)
+
+    assert np.isfinite(a.true_spread_bps).all() and np.all(a.true_spread_bps >= 5.0)
+    assert np.array_equal(a.true_spread_bps, b.true_spread_bps)
+    assert np.array_equal(a.observed, b.observed)
+    assert not np.allclose(a.true_spread_bps, c.true_spread_bps)
+    assert not np.allclose(a.true_spread_bps, base.true_spread_bps)
+    assert all(isinstance(r.bond.basis, DayCount) for r in a.records)
+
+
+def test_scenario_e_misspecified_generator_keys():
+    from valuation.evaluate import run_evaluation
+
+    rep = run_evaluation(n=1200, seed=7, alpha=0.10, out_dir=None, stress_n=800)
+    assert "E_misspecified_generator" in rep
+    e = rep["E_misspecified_generator"]
+    for m in ("raw_quantile_regression", "plain_cqr", "weighted_cqr", "gaussian_baseline", "comps_baseline"):
+        assert m in e
+        assert {"coverage", "mean_width_bps", "interval_score"} <= set(e[m])
+        assert np.isfinite([e[m]["coverage"], e[m]["mean_width_bps"], e[m]["interval_score"]]).all()
+    assert 0.0 <= e["coverage_before_recalibration"] <= 1.0
+    assert 0.0 <= e["coverage_after_recalibration"] <= 1.0
+    assert e["n_fresh_labels"] > 0

@@ -45,7 +45,7 @@ def cmd_run(a) -> None:
     A = rep["A_iid"]
     print(f"  price MAE {A['price_mae_pts']:.3f} pts | price width {A['price_mean_width_pts']:.3f} pts"
           f" | price-space coverage {A['price_space_coverage']:.3f}")
-    for sc in ("C_regime_stress", "D_hard_world"):
+    for sc in ("C_regime_stress", "D_hard_world", "E_misspecified_generator"):
         c = rep[sc]
         print(f"\n== {sc[0]}. {c['shock']} ==\n  coverage {c['coverage_before_recalibration']:.3f} -> "
               f"{c['coverage_after_recalibration']:.3f} after {c['n_fresh_labels']} fresh labels")
