@@ -1,8 +1,10 @@
+**Submission Header:** Problem 2 - Illiquid Asset Valuation & Uncertainty Calibration
+
 # Problem 2 - Illiquid Asset Valuation & Uncertainty Calibration
 
 **Candidate Name:** Sudhanshu Batra
 **Institution & Roll Identifier:** VIT Vellore | 23BBS0133
-**GitHub Repository Link:** https://github.com/Sudhanshub27/meridian
+**GitHub Repository Link:** https://github.com/Sudhanshub27/yubi-challenge-p2
 **Target Commit Hash:** c5a04eecc7630b7891b095778df431013306b114
 
 ## 1. Problem Definition
@@ -41,7 +43,7 @@ Environment: Python 3.12, one CPU core, 20 seeds, 8,000 synthetic bonds each (he
 | Weighted CQR | n/a | 0.911 ± 0.024 | 89 | 0.032 |
 | Mondrian CQR | n/a | 0.893 ± 0.013 | 83 | 0.030 |
 
-Paired tests: weighted - plain coverage on illiquid bonds +0.024 (t = 4.4, n = 20); plain CQR - raw QR +0.077 (t = 29.6). Mondrian's gap reduction is not significant (t = -1.0). Regime shocks (300 fresh labels): +100 bps curve shock 0.847 -> 0.897; sector shocks plus outliers 0.814 -> 0.896. Price space (seed 7): MAE 0.695 pts, width 3.152 pts. Latency per bond p50 5.56 ms; batch 35,108 bonds/s.
+Paired tests: weighted - plain coverage on illiquid bonds +0.024 (t = 4.4, n = 20); plain CQR - raw QR +0.077 (t = 29.6). Mondrian's gap reduction is not significant (t = -1.0). Regime shocks (300 fresh labels): +100 bps curve shock 0.847 -> 0.897; sector shocks plus outliers 0.814 -> 0.896. Price space (seed 7): MAE 0.695 pts, width 3.152 pts. Dev machine (Intel i5-13420H, 12 vCPUs): latency per bond p50 5.56 ms, batch 35,108 bonds/s.
 
 ## 7. Trade-Off Analysis & Scalability Limits
 OOF weighting removes illiquid under-coverage but raises seed-to-seed variance (std 0.024 vs 0.010) and widens intervals ~8%; clipping trades strict guarantees for variance. Pre-sorted conformal lookup, cached schedules, and vectorised pricing lift batch throughput to 35k bonds/s. At 10x scale, 13 sequential GBM fits and single-row sklearn dispatch dominate; remediation: parallel quantile fits and batched serving (`Valuer.save`/`load`). Main limitation: synthetic data; real coverage depends on real exchangeability.
