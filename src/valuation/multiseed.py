@@ -23,7 +23,10 @@ GAP_PAIRS = [("B worst-tercile gap: mondrian - plain", "B_illiquid_shift.mondria
 ROWS = ["A_iid.plain_cqr", "A_iid.raw_quantile_regression", "A_iid.gaussian_baseline", "A_iid.comps_baseline",
         "B_illiquid_shift.raw_quantile_regression", "B_illiquid_shift.plain_cqr", "B_illiquid_shift.weighted_cqr",
         "B_illiquid_shift.mondrian_cqr", "B_illiquid_shift.mondrian_weighted_cqr",
-        "B_illiquid_shift.gaussian_baseline", "B_illiquid_shift.comps_baseline"]
+        "B_illiquid_shift.gaussian_baseline", "B_illiquid_shift.comps_baseline",
+        "E_misspecified_generator.raw_quantile_regression", "E_misspecified_generator.plain_cqr",
+        "E_misspecified_generator.weighted_cqr", "E_misspecified_generator.gaussian_baseline",
+        "E_misspecified_generator.comps_baseline"]
 
 
 def flatten(d, prefix=""):
@@ -88,7 +91,7 @@ def to_markdown(s: dict) -> str:
     for lab, p in {**s["paired_coverage"], **s["paired_worst_tercile_gap"]}.items():
         L.append(f"| {lab} | {p['mean_diff']:+.4f} | {p['std']:.4f} | {p['t_stat']:.1f} | {p['n']} |")
     L += ["", "## Regime shifts (live recalibration with 300 fresh labels)", ""]
-    for sc in ("C_regime_stress", "D_hard_world"):
+    for sc in ("C_regime_stress", "D_hard_world", "E_misspecified_generator"):
         b, af = a[f"{sc}.coverage_before_recalibration"], a[f"{sc}.coverage_after_recalibration"]
         L.append(f"* {sc}: coverage {b['mean']:.3f} ± {b['std']:.3f} -> {af['mean']:.3f} ± {af['std']:.3f}")
     return "\n".join(L) + "\n"

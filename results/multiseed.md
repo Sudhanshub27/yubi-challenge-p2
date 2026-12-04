@@ -13,6 +13,11 @@
 | B_illiquid_shift.mondrian_weighted_cqr | 0.913 ± 0.025 | 89.7 ± 7.4 | 112.7 | 0.034 ± 0.017 | 45% |
 | B_illiquid_shift.gaussian_baseline | 0.860 ± 0.010 | 73.7 ± 2.6 | 119.3 | 0.083 ± 0.015 | 0% |
 | B_illiquid_shift.comps_baseline | 0.843 ± 0.013 | 117.0 ± 3.0 | 193.1 | 0.118 ± 0.017 | 0% |
+| E_misspecified_generator.raw_quantile_regression | 0.472 ± 0.213 | 80.8 ± 7.7 | 393.4 | 0.485 ± 0.229 | 0% |
+| E_misspecified_generator.plain_cqr | 0.561 ± 0.225 | 94.2 ± 7.9 | 341.7 | 0.395 ± 0.250 | 0% |
+| E_misspecified_generator.weighted_cqr | 0.624 ± 0.173 | 104.8 ± 23.4 | 293.3 | 0.343 ± 0.210 | 0% |
+| E_misspecified_generator.gaussian_baseline | 0.441 ± 0.224 | 73.7 ± 2.4 | 550.1 | 0.494 ± 0.225 | 0% |
+| E_misspecified_generator.comps_baseline | 0.496 ± 0.190 | 117.0 ± 3.0 | 875.8 | 0.458 ± 0.200 | 0% |
 
 ## Paired differences (same seed)
 
@@ -29,3 +34,4 @@
 
 * C_regime_stress: coverage 0.847 ± 0.025 -> 0.897 ± 0.015
 * D_hard_world: coverage 0.814 ± 0.046 -> 0.896 ± 0.016
+* E_misspecified_generator: coverage 0.561 ± 0.225 -> 0.906 ± 0.022
