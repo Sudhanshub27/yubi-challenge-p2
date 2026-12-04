@@ -64,3 +64,11 @@ def test_bond_basis_is_always_a_real_enum_member():
     assert {r.bond.basis for r in u.records} == set(DayCount)
     with pytest.raises(ValueError):
         Bond(date(2030, 6, 15), 0.08, 2, "BOGUS")
+
+
+def test_build_schedule_is_cached_and_readonly():
+    b = Bond(date(2031, 6, 15), 0.085, 2)
+    s1 = build_schedule(b, date(2026, 12, 1))
+    s2 = build_schedule(b, date(2026, 12, 1))
+    assert s1 is s2
+    assert not s1.exponents.flags.writeable and not s1.cashflows.flags.writeable

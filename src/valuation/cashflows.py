@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date
+from functools import lru_cache
 
 import numpy as np
 
@@ -26,6 +27,7 @@ def _is_eom(d: date) -> bool:
     return d.day == days_in_month(d.year, d.month)
 
 
+@lru_cache(maxsize=8192)
 def build_schedule(bond: Bond, settle: date) -> Schedule:
     """Regular-period schedule. Coupon paid on ``settle`` is excluded (ex-coupon)."""
     if settle >= bond.maturity:
@@ -59,4 +61,6 @@ def build_schedule(bond: Bond, settle: date) -> Schedule:
         accrued = coupon_cf * frac_elapsed
 
     ytm_years = year_fraction(settle, bond.maturity, DayCount.ACT_ACT_ISDA)
+    cfs.setflags(write=False)
+    exps.setflags(write=False)
     return Schedule(prev, nxt, n, exps, cfs, float(accrued), bond.freq, ytm_years)
