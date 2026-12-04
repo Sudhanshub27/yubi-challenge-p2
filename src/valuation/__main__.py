@@ -4,15 +4,17 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from datetime import date
 from pathlib import Path
 
 import numpy as np
 
 from .benchmark import run_benchmark
+from .curve import NelsonSiegel
 from .engine import Valuer
 from .evaluate import run_evaluation
 from .features import build_features
-from .synthetic import RATINGS, SECTORS, generate_universe
+from .synthetic import RATINGS, SECTORS, SETTLE, generate_universe
 
 
 def _fmt(d: dict) -> str:
@@ -68,9 +70,16 @@ def cmd_run(a) -> None:
 
 
 def cmd_value(a) -> None:
+    from dataclasses import replace
     from .service import value_csv
-    info = value_csv(a.input, f"{a.out}/valuations.csv", alpha=a.alpha, seed=a.seed,
-                     curve_shift_bps=a.curve_shift_bps, mondrian=a.mondrian, mondrian_by=a.mondrian_by)
+    curve = NelsonSiegel()
+    overrides = {k: getattr(a, f"curve_{k}") for k in ("beta0", "beta1", "beta2", "tau")
+                 if getattr(a, f"curve_{k}") is not None}
+    if overrides:
+        curve = replace(curve, **overrides)
+    info = value_csv(a.input, f"{a.out}/valuations.csv", settle=a.settle, alpha=a.alpha, seed=a.seed,
+                     curve_shift_bps=a.curve_shift_bps, mondrian=a.mondrian, mondrian_by=a.mondrian_by,
+                     curve=curve, split_by_recency=a.recency_split)
     print(json.dumps(info, indent=2))
 
 
@@ -104,7 +113,13 @@ def main() -> None:
     r.set_defaults(fn=cmd_run)
     v = sub.add_parser("value", parents=[common], help="value bonds from a CSV")
     v.add_argument("--input", required=True)
+    v.add_argument("--settle", type=date.fromisoformat, default=SETTLE)
     v.add_argument("--curve-shift-bps", type=float, default=0.0)
+    v.add_argument("--curve-beta0", type=float, default=None)
+    v.add_argument("--curve-beta1", type=float, default=None)
+    v.add_argument("--curve-beta2", type=float, default=None)
+    v.add_argument("--curve-tau", type=float, default=None)
+    v.add_argument("--recency-split", action="store_true")
     v.add_argument("--mondrian", action="store_true")
     v.add_argument("--mondrian-by", choices=["liquidity", "sector"], default="liquidity")
     v.set_defaults(fn=cmd_value)

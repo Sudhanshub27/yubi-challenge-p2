@@ -187,6 +187,7 @@ def test_html_report_created_and_contains_scenarios(tmp_path):
     for name in ("A_iid", "B_illiquid_shift", "C_regime_stress", "D_hard_world"):
         assert name in html_text
     assert "<svg" in html_text
+    assert "Weight ESS" in html_text
     assert "http://" not in html_text and "https://" not in html_text
 
 
@@ -207,3 +208,39 @@ def test_load_bonds_rejects_nan_inf_duplicate_id_bad_secured_and_truncated_rows(
         p.write_text(body)
         with pytest.raises(ValueError, match="line "):
             load_bonds(str(p), SETTLE)
+
+
+def test_shift_aware_recalibrate_and_stream_update(fitted):
+    from valuation.engine import Valuer
+    from valuation.features import build_features
+    from valuation.metrics import coverage
+    _, _, _, v = fitted
+    us = generate_universe(3000, seed=88, regime="stress")
+    Xs, ys = build_features(us.records, us.schedules, us.curve), us.true_spread_bps
+    obs, unobs = np.flatnonzero(us.observed), np.flatnonzero(~us.observed)
+    v2 = Valuer(us.curve, us.settle, 0.10, 0)
+    v2.bank, v2.conformal = v.bank, v.conformal
+
+    v2.recalibrate(Xs[obs[:300]], ys[obs[:300]], X_unlabelled=Xs[unobs])
+    assert v2.ratio is not None
+
+    for start in range(300, 600, 100):
+        v2.stream_update(Xs[obs[start:start + 100]], ys[obs[start:start + 100]], max_window=300)
+    lo, _, hi, _ = v2.predict_spreads(Xs[unobs])
+    assert coverage(ys[unobs], lo, hi) >= 0.86
+
+
+def test_cli_value_custom_settle_curve_and_recency_split(tmp_path):
+    import subprocess
+    import sys
+    f = tmp_path / "b.csv"
+    write_sample(str(f), n=500, n_labelled=250)
+    out_dir = tmp_path / "out"
+    res = subprocess.run(
+        [sys.executable, "-m", "valuation", "value", "--input", str(f), "--out", str(out_dir),
+         "--settle", "2026-12-01", "--curve-beta0", "0.08", "--recency-split"],
+        capture_output=True, text=True, check=True, env={"PYTHONPATH": "src"},
+    )
+    meta = json.loads(res.stdout)
+    assert meta["model_source"] == "csv_labels"
+    assert (out_dir / "valuations.csv").exists()

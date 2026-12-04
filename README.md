@@ -7,7 +7,7 @@ built from comparable liquid bonds, with a finite-sample coverage guarantee.
 
 ```bash
 make run          # docker build + run end-to-end (~1 min); writes ./results/
-make test         # 59 unit / edge-case / invariant tests (~55 s)
+make test         # 72 unit / edge-case / invariant tests (~58 s)
 make local        # same pipeline without Docker
 make value INPUT=data/sample_bonds.csv   # value your own bonds -> results/valuations.csv
 make seeds        # 20-seed mean/std + paired tests -> results/multiseed.md (~4 min, resumable)
@@ -23,7 +23,7 @@ CSV columns: `maturity` (YYYY-MM-DD), `coupon` (decimal, 0.085 = 8.5%), `freq` (
 * >= 200 labelled rows: the model trains on your labels; unlabelled rows are the illiquid targets and
   trigger covariate-shift-weighted conformal calibration.
 * Otherwise: a synthetic-trained model is used (reported as `synthetic_fallback`).
-* Bad rows fail fast with line numbers. Flags: `--alpha`, `--curve-shift-bps`, `--mondrian`, `--mondrian-by`, `--html`.
+* Bad rows fail fast with line numbers. Flags: `--settle`, `--alpha`, `--curve-shift-bps`, `--curve-beta0/1/2/tau`, `--recency-split`, `--mondrian`, `--mondrian-by`, `--html`.
 
 ## Execution flow
 

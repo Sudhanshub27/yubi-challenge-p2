@@ -17,13 +17,13 @@ Bonds that rarely trade lack reliable market prices. We infer fair clean prices 
 Trade-offs: predicting spread keeps pricing maths exact and target stationary; conformal calibration uses a held-out split for distribution-free finite-sample coverage.
 
 ## 3. User Interface Design
-CLI/CSV (`value`, `run`, `multiseed`) and `--html` generating self-contained `results/report.html` (inline SVG calibration curve, ablation table, C/D bars).
+CLI/CSV (`value`, `run`, `multiseed`) with `--settle`, `--curve-*`, `--recency-split`, `--mondrian-by`, and `--html` generating self-contained `results/report.html` (inline SVG calibration curve, ablation table, ESS KPI, C/D bars).
 
 ## 4. System Architecture & Technical Approach
 **Formulation.** s(x) = y(x) - g(T), g = Nelson-Siegel zero curve. P(y) = sum CF_k (1+y/f)^-(w+k) - accrued, strictly decreasing in y.
-**Models.** 13 `HistGradientBoostingRegressor` quantile models (pinball loss), crossing removed by sorting; native categorical sector support.
-**Calibration.** Conformalized quantile regression: score E = max(lo - y, y - hi); correction = ceil((n+1)(1-a))-th smallest score. Labels exist only for recently traded bonds, so illiquid targets are covariate-shifted: a logistic density-ratio w(x) feeds weighted conformal prediction (Tibshirani 2019), weights clipped to [0.01, 50]. Optional Mondrian (per-liquidity-quartile) calibration.
-**Pricing.** Brent price-to-yield, vectorised discounting, 30E/360, ACT/365F, ACT/ACT, EOM-aware backward schedules.
+**Models.** 13 `HistGradientBoostingRegressor` quantile models (pinball loss, monotone rating constraint, interpolated arbitrary `alpha`), crossing removed by sorting; native categorical sector support.
+**Calibration.** Conformalized quantile regression: score E = max(lo - y, y - hi); pre-sorted lookup; out-of-fold logistic density-ratio w(x) (clipped [0.01, 50], ESS tracked) for weighted CQR; optional Mondrian (liquidity or sector) and streaming window updates.
+**Pricing.** Brent price-to-yield, vectorised batch discounting, cached EOM-aware schedules (30E/360, ACT/365F, ACT/ACT).
 
 ## 5. Invariants, Concurrency & Edge Conditions
 Tested invariants: price_lo <= price_pt <= price_hi; spreads >= 0; no quantile crossing; price strictly decreasing in yield; par bond on coupon date = 100; zero-coupon closed form; price-yield round trip < 1e-10; price-space coverage == spread-space coverage; seed determinism; uniform-weight conformal == standard split conformal; Mondrian per-bucket coverage; every bond basis is a real enum member.
@@ -34,17 +34,17 @@ Environment: Python 3.12, one CPU core, 20 seeds, 8,000 synthetic bonds each (he
 
 | Method | A i.i.d. cov. | B illiquid cov. | B width (bps) | B worst-tercile gap |
 |---|---|---|---|---|
-| Raw quantile reg. | 0.815 ± 0.013 | 0.807 ± 0.011 | 69 | 0.116 |
-| Gaussian by rating | 0.909 ± 0.010 | 0.861 ± 0.009 | 74 | 0.082 |
+| Raw quantile reg. | 0.819 ± 0.012 | 0.810 ± 0.014 | 69 | 0.112 |
+| Gaussian by rating | 0.908 ± 0.012 | 0.860 ± 0.010 | 74 | 0.083 |
 | Comps baseline | 0.898 ± 0.011 | 0.843 ± 0.013 | 117 | 0.118 |
-| Plain CQR | 0.901 ± 0.013 | 0.886 ± 0.010 | 83 | 0.034 |
-| Weighted CQR | n/a | 0.907 ± 0.026 | 89 | 0.032 |
-| Mondrian CQR | n/a | 0.889 ± 0.012 | 84 | 0.031 |
+| Plain CQR | 0.900 ± 0.014 | 0.887 ± 0.010 | 82 | 0.034 |
+| Weighted CQR | n/a | 0.911 ± 0.024 | 89 | 0.032 |
+| Mondrian CQR | n/a | 0.893 ± 0.013 | 83 | 0.030 |
 
-Paired tests: weighted - plain coverage on illiquid bonds +0.020 (t = 3.1, n = 20); plain CQR - raw QR +0.080 (t = 31.5). Mondrian's gap reduction is not significant (t = -0.7). Regime shocks (300 fresh labels): +100 bps curve shock 0.846 -> 0.898; sector shocks plus outliers 0.815 -> 0.897. Price space (seed 7): MAE 0.701 pts, width 3.181 pts. Latency per bond p50 5.48 ms; batch 15,428 bonds/s.
+Paired tests: weighted - plain coverage on illiquid bonds +0.024 (t = 4.4, n = 20); plain CQR - raw QR +0.077 (t = 29.6). Mondrian's gap reduction is not significant (t = -1.0). Regime shocks (300 fresh labels): +100 bps curve shock 0.847 -> 0.897; sector shocks plus outliers 0.814 -> 0.896. Price space (seed 7): MAE 0.695 pts, width 3.152 pts. Latency per bond p50 5.56 ms; batch 35,108 bonds/s.
 
 ## 7. Trade-Off Analysis & Scalability Limits
-Weighting removes illiquid under-coverage but doubles seed-to-seed variance (std 0.026 vs 0.010) and widens intervals about 7%; clipping trades guarantee strictness for variance. Mondrian costs little but added nothing significant here. At 10x scale, 13 sequential GBM fits and per-bond Python schedule building dominate; remediation: parallel fits, cached schedules, vectorised pricing, batch serving. Main limitation: synthetic data; real coverage depends on real exchangeability.
+OOF weighting removes illiquid under-coverage but raises seed-to-seed variance (std 0.024 vs 0.010) and widens intervals ~8%; clipping trades strict guarantees for variance. Pre-sorted conformal lookup, cached schedules, and vectorised pricing lift batch throughput to 35k bonds/s. At 10x scale, 13 sequential GBM fits and single-row sklearn dispatch dominate; remediation: parallel quantile fits and batched serving (`Valuer.save`/`load`). Main limitation: synthetic data; real coverage depends on real exchangeability.
 
 ## 8. AI Assistance Audit Log
 Tools: Claude (scaffold, tests), Google Antigravity (Docker verification, sector-Mondrian CQR, HTML report, adversarial review).

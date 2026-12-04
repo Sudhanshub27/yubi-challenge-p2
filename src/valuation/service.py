@@ -18,8 +18,9 @@ MIN_LABELS = 200
 
 def value_csv(path: str, out: str = "results/valuations.csv", settle: date = SETTLE, alpha: float = 0.10,
               seed: int = 7, curve_shift_bps: float = 0.0, mondrian: bool = False,
-              mondrian_by: str = "liquidity") -> dict:
-    curve = NelsonSiegel().shifted(curve_shift_bps)
+              mondrian_by: str = "liquidity", curve: NelsonSiegel | None = None,
+              split_by_recency: bool = False) -> dict:
+    curve = (curve or NelsonSiegel()).shifted(curve_shift_bps)
     records, labels, ids = load_bonds(path, settle)
     sched = [build_schedule(r.bond, settle) for r in records]
     X = build_features(records, sched, curve)
@@ -27,7 +28,11 @@ def value_csv(path: str, out: str = "results/valuations.csv", settle: date = SET
 
     if lab.sum() >= MIN_LABELS:                       # train on the user's own labelled bonds
         source = "csv_labels"
-        idx = np.random.default_rng(seed).permutation(np.flatnonzero(lab))
+        lab_idx = np.flatnonzero(lab)
+        if split_by_recency:
+            idx = lab_idx[np.argsort([-records[i].days_since_trade for i in lab_idx], kind="stable")]
+        else:
+            idx = np.random.default_rng(seed).permutation(lab_idx)
         h = int(0.7 * len(idx))
         tr, cal = idx[:h], idx[h:]
         unl = X[~lab] if (~lab).sum() >= 20 else None   # unlabelled rows => covariate-shift weighting
