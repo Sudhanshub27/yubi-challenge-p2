@@ -29,22 +29,35 @@ def test_ui_server_html_price_csv_and_stress_endpoints(tmp_path):
         assert status == 200 and "text/html" in ctype
         assert "Illiquid Bond Valuation" in html
         assert "https://" not in html and "http://" not in html
+        for fid in ("f-mat", "f-cpn", "f-freq", "f-basis", "f-rating", "f-sector",
+                    "f-size", "f-sec", "f-days", "f-trades", "f-shift", "f-alpha", "f-mode"):
+            assert fid in html
+        assert "addEventListener('change'" in html or 'addEventListener("change"' in html
 
         status, _, body = _req(f"{base}/api/state")
         state = json.loads(body)
         assert status == 200 and len(state["sample_bonds"]) > 0
 
-        status, _, body = _req(f"{base}/api/price", {
+        base_payload = {
             "maturity": "2032-06-15", "coupon": 0.085, "freq": 2, "basis": "30E/360",
             "rating": "A", "sector": "NBFC", "issue_size_cr": 400, "secured": 1,
-            "days_since_trade": 90, "trades_30d": 1, "curve_shift_bps": 25.0,
+            "days_since_trade": 90, "trades_30d": 1, "curve_shift_bps": 0.0,
             "alpha": 0.10, "mode": "weighted",
-        })
+        }
+        status, _, body = _req(f"{base}/api/price", base_payload)
         priced = json.loads(body)
         assert status == 200
         assert priced["price_lo"] <= priced["price_pt"] <= priced["price_hi"]
         assert 0.0 <= priced["spread_lo_bps"] <= priced["spread_pt_bps"] <= priced["spread_hi_bps"]
         assert priced["modified_duration"] > 0 and len(priced["liquidity_sweep"]) >= 4
+
+        _, _, body_act = _req(f"{base}/api/price", {**base_payload, "basis": "ACT/365F"})
+        priced_act = json.loads(body_act)
+        assert priced_act["accrued"] != priced["accrued"]
+
+        _, _, body_ccc = _req(f"{base}/api/price", {**base_payload, "rating": "CCC"})
+        priced_ccc = json.loads(body_ccc)
+        assert priced_ccc["spread_pt_bps"] > priced["spread_pt_bps"]
 
         csv_path = tmp_path / "sample.csv"
         write_sample(str(csv_path), n=40, n_labelled=0)

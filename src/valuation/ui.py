@@ -46,8 +46,8 @@ UI_HTML = r"""<!DOCTYPE html>
   .split { display:grid; grid-template-columns: 360px 1fr; gap:16px; }
   @media (max-width: 900px) { .split { grid-template-columns: 1fr; } }
   .form-grid { display:grid; grid-template-columns: 1fr 1fr; gap:10px; }
-  label { display:flex; flex-direction:column; gap:4px; font-size:0.78rem; font-weight:600; color:#334155; }
-  input, select, textarea { padding:7px 9px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.86rem; background:#fff; color:var(--ink); }
+  label { display:flex; flex-direction:column; gap:4px; font-size:0.78rem; font-weight:600; color:#334155; min-width:0; }
+  input, select, textarea { width:100%; min-width:0; padding:7px 9px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.86rem; background:#fff; color:var(--ink); }
   button.primary { background:var(--blue); color:#fff; border:none; border-radius:7px; padding:9px 14px; font-weight:600; cursor:pointer; font-size:0.88rem; }
   button.secondary { background:#f1f5f9; color:var(--ink); border:1px solid #cbd5e1; border-radius:7px; padding:8px 12px; font-weight:600; cursor:pointer; font-size:0.84rem; }
   .kpis { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px; margin-bottom:14px; }
@@ -96,20 +96,20 @@ UI_HTML = r"""<!DOCTYPE html>
         <label>Sector<select id="f-sector"><option>Banking</option><option selected>NBFC</option><option>Infra</option><option>Power</option><option>Manufacturing</option><option>RealEstate</option></select></label>
         <label>Issue Size (Cr)<input id="f-size" type="number" min="1" value="400"></label>
         <label>Secured<select id="f-sec"><option value="1" selected>1 (Secured)</option><option value="0">0 (Unsecured)</option></select></label>
-        <label>Days Since Trade (<span id="lbl-days">90</span>d)<input id="f-days" type="range" min="0" max="365" value="90" oninput="document.getElementById('lbl-days').textContent=this.value; priceLive()"></label>
+        <label><span>Days Since Trade (<b id="lbl-days">90</b>d)</span><input id="f-days" type="range" min="0" max="365" value="90"></label>
         <label>Trades (30d)<input id="f-trades" type="number" min="0" value="1"></label>
-        <label>Curve Shift (<span id="lbl-shift">0</span> bps)<input id="f-shift" type="range" min="-200" max="300" step="10" value="0" oninput="document.getElementById('lbl-shift').textContent=this.value; priceLive()"></label>
-        <label>Confidence (1-&alpha;)<select id="f-alpha" onchange="priceLive()"><option value="0.20">80% (&alpha;=0.20)</option><option value="0.10" selected>90% (&alpha;=0.10)</option><option value="0.05">95% (&alpha;=0.05)</option></select></label>
+        <label><span>Curve Shift (<b id="lbl-shift">0</b> bps)</span><input id="f-shift" type="range" min="-200" max="300" step="10" value="0"></label>
+        <label>Confidence (1-&alpha;)<select id="f-alpha"><option value="0.20">80% (&alpha;=0.20)</option><option value="0.10" selected>90% (&alpha;=0.10)</option><option value="0.05">95% (&alpha;=0.05)</option></select></label>
       </div>
       <label style="margin-top:10px;">Conformal Calibration Mode
-        <select id="f-mode" onchange="priceLive()">
+        <select id="f-mode">
           <option value="weighted" selected>Weighted CQR (Illiquid Covariate Shift)</option>
           <option value="plain">Plain Split CQR</option>
           <option value="mondrian_liq">Mondrian CQR (Liquidity Buckets)</option>
           <option value="mondrian_sec">Mondrian CQR (Per-Sector)</option>
         </select>
       </label>
-      <div style="margin-top:12px;display:flex;gap:8px;">
+      <div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;">
         <button class="primary" onclick="priceLive()">Price Bond</button>
         <button class="secondary" onclick="loadPreset('illiquid')">Illiquid BBB Preset</button>
         <button class="secondary" onclick="loadPreset('liquid')">Liquid AAA Preset</button>
@@ -117,10 +117,14 @@ UI_HTML = r"""<!DOCTYPE html>
     </div>
 
     <div class="panel">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;">
         <h2 style="margin:0;font-size:1rem;">Valued Output &amp; Uncertainty Interval</h2>
-        <span id="p-support" class="badge ok">in_support</span>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span id="p-status" style="font-size:0.76rem;color:var(--muted);"></span>
+          <span id="p-support" class="badge ok">in_support</span>
+        </div>
       </div>
+      <div id="p-err" class="err hidden"></div>
       <div class="kpis">
         <div class="kpi"><div class="k">Clean Price (pt)</div><div id="p-pt" class="v">--</div></div>
         <div class="kpi"><div class="k">Price Interval</div><div id="p-rng" class="v" style="font-size:1rem;">--</div></div>
@@ -230,7 +234,19 @@ function renderSweepSvg(pts) {
     <text x="${pl+pw/2}" y="${h-6}" text-anchor="middle" font-size="11" fill="#334155">Days Since Last Trade (0d to 365d)</text>
   </svg>`;
 }
+let reqSeq = 0, debounceTimer = null;
+function schedulePrice(immediate) {
+  document.getElementById('lbl-days').textContent = document.getElementById('f-days').value;
+  document.getElementById('lbl-shift').textContent = document.getElementById('f-shift').value;
+  clearTimeout(debounceTimer);
+  if (immediate) { priceLive(); return; }
+  debounceTimer = setTimeout(priceLive, 60);
+}
 async function priceLive() {
+  const seq = ++reqSeq;
+  const errEl = document.getElementById('p-err');
+  errEl.classList.add('hidden');
+  document.getElementById('p-status').textContent = 'Updating...';
   const payload = {
     maturity: document.getElementById('f-mat').value,
     coupon: parseFloat(document.getElementById('f-cpn').value),
@@ -246,21 +262,30 @@ async function priceLive() {
     alpha: parseFloat(document.getElementById('f-alpha').value),
     mode: document.getElementById('f-mode').value,
   };
-  const d = await postJson('/api/price', payload);
-  document.getElementById('p-pt').textContent = d.price_pt.toFixed(2);
-  document.getElementById('p-rng').textContent = `${d.price_lo.toFixed(2)} — ${d.price_hi.toFixed(2)}`;
-  document.getElementById('p-spr').textContent = `${d.spread_pt_bps.toFixed(1)} bps (±${((d.spread_hi_bps-d.spread_lo_bps)/2).toFixed(1)})`;
-  document.getElementById('p-risk').textContent = `${(d.yield_pt*100).toFixed(2)}% | ${d.modified_duration.toFixed(2)}y | ${d.convexity.toFixed(1)}`;
-  document.getElementById('p-accrued').textContent = `Accrued: ${d.accrued.toFixed(3)} / 100`;
-  const badge = document.getElementById('p-support');
-  badge.textContent = d.in_support ? 'In Support' : 'Extrapolating (Out of Support)';
-  badge.className = 'badge ' + (d.in_support ? 'ok' : 'warn');
-  const minP = Math.max(0, d.price_lo - 4), maxP = d.price_hi + 4, span = Math.max(1e-6, maxP - minP);
-  const left = ((d.price_lo - minP) / span) * 100, right = ((d.price_hi - minP) / span) * 100, pt = ((d.price_pt - minP) / span) * 100;
-  document.getElementById('p-bar-fill').style.left = left + '%';
-  document.getElementById('p-bar-fill').style.width = Math.max(2, right - left) + '%';
-  document.getElementById('p-bar-pt').style.left = pt + '%';
-  renderSweepSvg(d.liquidity_sweep);
+  try {
+    const d = await postJson('/api/price', payload);
+    if (seq !== reqSeq) return;
+    document.getElementById('p-pt').textContent = d.price_pt.toFixed(3);
+    document.getElementById('p-rng').textContent = `${d.price_lo.toFixed(3)} — ${d.price_hi.toFixed(3)}`;
+    document.getElementById('p-spr').textContent = `${d.spread_pt_bps.toFixed(1)} bps (±${((d.spread_hi_bps-d.spread_lo_bps)/2).toFixed(1)})`;
+    document.getElementById('p-risk').textContent = `${(d.yield_pt*100).toFixed(2)}% | ${d.modified_duration.toFixed(2)}y | ${d.convexity.toFixed(1)}`;
+    document.getElementById('p-accrued').textContent = `Accrued: ${d.accrued.toFixed(4)} / 100`;
+    const badge = document.getElementById('p-support');
+    badge.textContent = d.in_support ? 'In Support' : 'Extrapolating (Out of Support)';
+    badge.className = 'badge ' + (d.in_support ? 'ok' : 'warn');
+    const minP = Math.max(0, d.price_lo - 4), maxP = d.price_hi + 4, span = Math.max(1e-6, maxP - minP);
+    const left = ((d.price_lo - minP) / span) * 100, right = ((d.price_hi - minP) / span) * 100, pt = ((d.price_pt - minP) / span) * 100;
+    document.getElementById('p-bar-fill').style.left = left + '%';
+    document.getElementById('p-bar-fill').style.width = Math.max(2, right - left) + '%';
+    document.getElementById('p-bar-pt').style.left = pt + '%';
+    document.getElementById('p-status').textContent = `${payload.rating} ${payload.sector} (${payload.basis})`;
+    renderSweepSvg(d.liquidity_sweep);
+  } catch (e) {
+    if (seq !== reqSeq) return;
+    errEl.textContent = e.message;
+    errEl.classList.remove('hidden');
+    document.getElementById('p-status').textContent = 'Invalid input';
+  }
 }
 function renderBondRows(rows) {
   document.getElementById('tbl-bonds').innerHTML = rows.map(r => `<tr>
@@ -331,6 +356,9 @@ function renderEvaluation(rep) {
   document.getElementById('tbl-ablation').innerHTML = trs.join('');
 }
 async function boot() {
+  const pricer = document.getElementById('tab-pricer');
+  pricer.addEventListener('input', e => { if (e.target.matches('input')) schedulePrice(false); });
+  pricer.addEventListener('change', e => { if (e.target.matches('input,select')) schedulePrice(true); });
   const r = await fetch('/api/state');
   STATE = await r.json();
   document.getElementById('hdr-meta').textContent = `Settle ${STATE.settle} | Fitted on ${STATE.n_fit} bonds | Nominal 90%`;
@@ -359,6 +387,7 @@ class UIState:
     w_cal_oof: np.ndarray
     sample_bonds: list[dict]
     report: dict
+    valuer_cache: dict[tuple[float, str], Valuer]
 
 
 def _build_state(seed: int = 7, n_fit: int = 4000) -> UIState:
@@ -387,7 +416,7 @@ def _build_state(seed: int = 7, n_fit: int = 4000) -> UIState:
         rep = json.loads(rep_path.read_text())
     else:
         rep = run_evaluation(min(2000, n_fit), seed, out_dir=None, stress_n=1000)
-    return UIState(u.settle, n_fit, seed, u.curve, plain, X[cal], y[cal], X[unobs], ratio, w_cal_oof, sample_bonds, rep)
+    return UIState(u.settle, n_fit, seed, u.curve, plain, X[cal], y[cal], X[unobs], ratio, w_cal_oof, sample_bonds, rep, {})
 
 
 def _val_row(bid: str, rec: BondRecord, v, actual: float | None = None) -> dict:
@@ -409,15 +438,23 @@ def _val_row(bid: str, rec: BondRecord, v, actual: float | None = None) -> dict:
 
 
 def _valuer_for(state: UIState, alpha: float, mode: str, curve: NelsonSiegel) -> Valuer:
-    v = Valuer(curve, state.settle, alpha=alpha, seed=state.seed,
-               mondrian=mode.startswith("mondrian"),
-               mondrian_by="sector" if mode == "mondrian_sec" else "liquidity")
-    v.bank = state.plain.bank
-    lo, _, hi = v.bank.interval(state.X_cal, alpha)
-    w_cal = state.w_cal_oof if mode == "weighted" else None
-    v.ratio = state.ratio if mode == "weighted" else None
-    v.conformal = v._new_conformal(state.X_cal)
-    v.conformal.calibrate(state.y_cal, lo, hi, w_cal=w_cal, groups=state.X_cal[:, v._group_col])
+    key = (round(alpha, 6), mode)
+    base_v = state.valuer_cache.get(key)
+    if base_v is None:
+        base_v = Valuer(state.curve, state.settle, alpha=alpha, seed=state.seed,
+                        mondrian=mode.startswith("mondrian"),
+                        mondrian_by="sector" if mode == "mondrian_sec" else "liquidity")
+        base_v.bank = state.plain.bank
+        lo, _, hi = base_v.bank.interval(state.X_cal, alpha)
+        w_cal = state.w_cal_oof if mode == "weighted" else None
+        base_v.ratio = state.ratio if mode == "weighted" else None
+        base_v.conformal = base_v._new_conformal(state.X_cal)
+        base_v.conformal.calibrate(state.y_cal, lo, hi, w_cal=w_cal, groups=state.X_cal[:, base_v._group_col])
+        state.valuer_cache[key] = base_v
+    if curve == state.curve:
+        return base_v
+    v = copy.copy(base_v)
+    v.curve = curve
     return v
 
 
