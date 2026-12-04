@@ -3,9 +3,6 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 results/seeds/
-results/report.json
-results/calibration_curve.csv
-results/report.html
 results/valuations.csv
 results/multiseed.json
 ANTIGRAVITY_PROMPTS.md

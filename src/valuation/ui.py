@@ -30,7 +30,7 @@ UI_HTML = r"""<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Meridian — Illiquid Bond Valuation &amp; Uncertainty Calibration</title>
+<title>Yubi P2 — Illiquid Bond Valuation &amp; Uncertainty Calibration</title>
 <style>
   :root { --bg:#f8fafc; --card:#fff; --ink:#0f172a; --muted:#64748b; --line:#e2e8f0; --blue:#2563eb; --green:#059669; --amber:#d97706; --red:#dc2626; }
   * { box-sizing: border-box; }
@@ -71,7 +71,7 @@ UI_HTML = r"""<!DOCTYPE html>
 <body>
 <header>
   <div>
-    <h1>Meridian — Illiquid Bond Valuation &amp; Uncertainty Calibration</h1>
+    <h1>Yubi P2 — Illiquid Bond Valuation &amp; Uncertainty Calibration</h1>
     <div class="tag">Track 2 Interactive Workbench &middot; Conformalized Quantile Regression + Deterministic Pricing</div>
   </div>
   <div id="hdr-meta" class="tag">Loading model...</div>
@@ -582,7 +582,7 @@ def create_server(host: str = "127.0.0.1", port: int = 8000, seed: int = 7, n_fi
 
 def serve_ui(host: str = "127.0.0.1", port: int = 8000, seed: int = 7) -> None:
     srv = create_server(host=host, port=port, seed=seed)
-    print(f"Meridian UI running at http://{host}:{port}  (Ctrl+C to stop)", flush=True)
+    print(f"Yubi P2 UI running at http://{host}:{port}  (Ctrl+C to stop)", flush=True)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
