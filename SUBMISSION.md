@@ -42,11 +42,12 @@ Environment: Python 3.12, one CPU core, 20 seeds, 8,000 synthetic bonds each (he
 | Plain CQR | 0.900 ± 0.014 | 0.887 ± 0.010 | 82 | 0.034 |
 | Weighted CQR | n/a | 0.911 ± 0.024 | 89 | 0.032 |
 | Mondrian CQR | n/a | 0.893 ± 0.013 | 83 | 0.030 |
+| E factor DGP (plain / wtd) | n/a | 0.561 / 0.624 | 94 / 105 | 0.395 / 0.343 |
 
-Paired tests: weighted - plain coverage on illiquid bonds +0.024 (t = 4.4, n = 20); plain CQR - raw QR +0.077 (t = 29.6). Mondrian's gap reduction is not significant (t = -1.0). Regime shocks (300 fresh labels): +100 bps curve shock 0.847 -> 0.897; sector shocks plus outliers 0.814 -> 0.896. Price space (seed 7): MAE 0.695 pts, width 3.152 pts. Dev machine (Intel i5-13420H, 12 vCPUs): latency per bond p50 5.56 ms, batch 35,108 bonds/s.
+Paired tests: weighted - plain B +0.024 (t = 4.4); plain CQR - raw QR +0.077 (t = 29.6); Mondrian gap diff t = -1.0 (n=20). Shocks (300 fresh labels): C 0.847->0.897; D 0.814->0.896; E 0.561->0.906 (E IS: raw 393.4, plain 341.7, wtd 293.3, Gauss 550.1, comps 875.8). Price (seed 7): MAE 0.695 pts, width 3.152 pts. Dev machine (Intel i5-13420H, 12 vCPUs): latency p50 5.56 ms, batch 35,108 bonds/s.
 
 ## 7. Trade-Off Analysis & Scalability Limits
-OOF weighting removes illiquid under-coverage but raises seed-to-seed variance (std 0.024 vs 0.010) and widens intervals ~8%; clipping trades strict guarantees for variance. Pre-sorted conformal lookup, cached schedules, and vectorised pricing lift batch throughput to 35k bonds/s. At 10x scale, 13 sequential GBM fits and single-row sklearn dispatch dominate; remediation: parallel quantile fits and batched serving (`Valuer.save`/`load`). Main limitation: synthetic data; real coverage depends on real exchangeability.
+OOF weighting removes illiquid under-coverage but raises seed-to-seed variance (std 0.024 vs 0.010) and widens intervals ~8%; clipping trades strict guarantees for variance. Scenario E shows covariate-shift weighting cannot fix misspecified $P(Y\mid X)$ factor/jump regimes (`0.624`), requiring live recalibration (`0.906`). Pre-sorted lookup, cached schedules, and vectorised pricing lift batch throughput to 35k bonds/s; 10x scale bottlenecks are 13 sequential GBM fits and single-row sklearn dispatch (remediation: parallel fits, `Valuer.save`/`load`).
 
 ## 8. AI Assistance Audit Log
 Tools: Claude (scaffold, tests), Google Antigravity (Docker verification, sector-Mondrian CQR, HTML report, adversarial review).
