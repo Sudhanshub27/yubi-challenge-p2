@@ -3,7 +3,7 @@
 **Candidate Name:** Sudhanshu Batra
 **Institution & Roll Identifier:** VIT Vellore | 23BBS0133
 **GitHub Repository Link:** https://github.com/Sudhanshub27/yubi-challenge-p2
-**Target Commit Hash:** <TODO: SHA frozen before Sunday 5:00 PM IST>
+**Target Commit Hash:** 5a128f978b0afa2320d91dfcdc8f9e714991af06
 
 ## 1. Problem Definition
 Bonds that rarely trade lack reliable market prices. We infer fair clean prices from recently traded comparables with a finite-sample confidence interval.
