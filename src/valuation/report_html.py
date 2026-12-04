@@ -107,6 +107,7 @@ def build_html(rep: dict, curve_rows: list[dict[str, float]]) -> str:
     alpha = float(cfg.get("alpha", 0.10))
     nominal = 1.0 - alpha
     a_iid = rep.get("A_iid", {})
+    b_shift = rep.get("B_illiquid_shift", {})
     bench = rep.get("benchmark", {})
     lat = bench.get("single_bond_latency_ms", {})
     return f"""<!DOCTYPE html>
@@ -138,6 +139,7 @@ def build_html(rep: dict, curve_rows: list[dict[str, float]]) -> str:
   <div class="card"><div class="k">Price Coverage (A_iid)</div><div class="v">{a_iid.get('price_space_coverage', 0.0):.3f}</div></div>
   <div class="card"><div class="k">Single-Bond Latency p50/p99</div><div class="v">{lat.get('p50', 0.0):.2f} / {lat.get('p99', 0.0):.2f} ms</div></div>
   <div class="card"><div class="k">Batch Throughput</div><div class="v">{bench.get('batch_throughput_bonds_per_sec', 0.0):.0f} bonds/s</div></div>
+  <div class="card"><div class="k">Weight ESS (B_illiquid_shift)</div><div class="v">{b_shift.get('weight_ess', 0.0):.0f} ({b_shift.get('weight_ess_ratio', 0.0):.0%})</div></div>
 </div>
 <div class="panel">
   <h2>Calibration Curve (Empirical vs Nominal)</h2>

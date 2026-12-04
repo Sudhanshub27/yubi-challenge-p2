@@ -14,6 +14,12 @@ RATING_COL = FEATURE_NAMES.index("rating")
 SECTOR_COL = FEATURE_NAMES.index("sector")
 LIQ_COL = FEATURE_NAMES.index("log1p_days_since_trade")
 GROUP_COLS = {"liquidity": LIQ_COL, "sector": SECTOR_COL}
+SUPPORT_COLS = (
+    RATING_COL,
+    FEATURE_NAMES.index("maturity_yrs"),
+    FEATURE_NAMES.index("coupon"),
+    FEATURE_NAMES.index("log10_issue_size"),
+)
 
 
 def build_features(records: list[BondRecord], schedules: list[Schedule], curve: NelsonSiegel) -> np.ndarray:

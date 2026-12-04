@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 from scipy.stats import norm
 
-from .conformal import ConformalCQR, DensityRatio, MondrianCQR
+from .conformal import ConformalCQR, DensityRatio, MondrianCQR, effective_sample_size
 from .engine import Valuer
 from .features import LIQ_COL, build_features
 from .metrics import coverage, coverage_by_group, mae, summarize
@@ -46,13 +46,13 @@ def _gaussian_baseline(med_cal, y_cal, X_cal, med_t, X_t, alpha):
     return med_t - z * s, med_t, med_t + z * s
 
 
-def _variants(bank, tr, X, y, cal, target, alpha, ratio, include_shift: bool):
+def _variants(bank, tr, X, y, cal, target, alpha, ratio, include_shift: bool, w_cal_override=None):
     X_cal, y_cal, X_t = X[cal], y[cal], X[target]
     lo_c, med_c, hi_c = bank.interval(X_cal, alpha)
     lo_t, med_t, hi_t = bank.interval(X_t, alpha)
     g_c, g_t = X_cal[:, LIQ_COL], X_t[:, LIQ_COL]
     edges = list(np.quantile(g_c, [.25, .5, .75]))
-    w_c = ratio(X_cal) if ratio is not None else None
+    w_c = w_cal_override if w_cal_override is not None else (ratio(X_cal) if ratio is not None else None)
     w_t = ratio(X_t) if ratio is not None else None
 
     def cqr(mondrian: bool, weighted: bool):
@@ -114,7 +114,8 @@ def run_evaluation(n: int = 12000, seed: int = 7, alpha: float = 0.10, out_dir: 
 
     plain = Valuer(u.curve, u.settle, alpha, seed).fit(X[tr], y[tr], X[cal], y[cal])
     bank = plain.bank
-    ratio = DensityRatio().fit(X[np.r_[tr, cal]], X[unobs])
+    ratio = DensityRatio()
+    w_cal_oof = ratio.fit_oof(X[np.r_[tr, cal]], X[unobs], seed=seed)[len(tr):]
 
     report: dict = {"config": {"n": n, "seed": seed, "alpha": alpha, "n_train": len(tr), "n_cal": len(cal),
                                "n_test_iid": len(te), "n_unlabelled_target": len(unobs)}}
@@ -130,19 +131,22 @@ def run_evaluation(n: int = 12000, seed: int = 7, alpha: float = 0.10, out_dir: 
     report["A_iid"]["price_space_coverage"] = coverage(true_px, pr[:, 0], pr[:, 2])
 
     # ---- B: illiquid covariate shift -----------------------------------------------------
-    var_b, capped = _variants(bank, tr, X, y, cal, unobs, alpha, ratio, include_shift=True)
+    var_b, capped = _variants(bank, tr, X, y, cal, unobs, alpha, ratio, include_shift=True, w_cal_override=w_cal_oof)
     report["B_illiquid_shift"] = {k: _summ(y[unobs], v[0], v[2], v[1], alpha, X[unobs, LIQ_COL])
                                   for k, v in var_b.items()}
     report["B_illiquid_shift"]["frac_in_support"] = float(bank.in_support(X[unobs]).mean())
     report["B_illiquid_shift"]["weight_capped_points"] = int(capped)
+    ess = effective_sample_size(w_cal_oof)
+    report["B_illiquid_shift"]["weight_ess"] = ess
+    report["B_illiquid_shift"]["weight_ess_ratio"] = ess / len(w_cal_oof)
 
     # ---- calibration curve ----------------------------------------------------------------
     curve = []
     for lvl in LEVELS:
         a = round(1 - lvl, 6)
         row = {"nominal": lvl}
-        for tag, idx, rt in (("iid", te, None), ("illiquid", unobs, ratio)):
-            v, _ = _variants(bank, tr, X, y, cal, idx, a, rt, include_shift=rt is not None)
+        for tag, idx, rt, wc in (("iid", te, None, None), ("illiquid", unobs, ratio, w_cal_oof)):
+            v, _ = _variants(bank, tr, X, y, cal, idx, a, rt, include_shift=rt is not None, w_cal_override=wc)
             row[f"{tag}_raw"] = coverage(y[idx], v["raw_quantile_regression"][0], v["raw_quantile_regression"][2])
             row[f"{tag}_cqr"] = coverage(y[idx], v["plain_cqr"][0], v["plain_cqr"][2])
             if rt is not None:

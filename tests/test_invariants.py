@@ -122,3 +122,62 @@ def test_predict_spreads_preserves_ordering_with_negative_labels():
     v.fit(X_tr, y_tr, X_tr[:50], y_tr[:50])
     lo, med, hi, _ = v.predict_spreads(X_tr[:5])
     assert np.all((0.0 <= lo) & (lo <= med) & (med <= hi))
+
+
+def test_vectorised_spreads_to_prices_matches_scalar(fitted):
+    from valuation.pricing import clean_from_yields
+    u, X, _, v = fitted
+    idx = list(range(120))
+    scheds = [u.schedules[i] for i in idx]
+    lo, med, hi, _ = v.predict_spreads(X[idx])
+    batch = v.spreads_to_prices(scheds, lo, med, hi)
+    scalar = np.vstack([
+        clean_from_yields(s, float(v.curve.rate(s.years_to_maturity)) + np.array([hi[k], med[k], lo[k]]) / 1e4)
+        for k, s in enumerate(scheds)
+    ])
+    assert np.allclose(batch, scalar, atol=1e-12)
+    assert v.spreads_to_prices([], np.array([]), np.array([]), np.array([])).shape == (0, 3)
+
+
+def test_valuer_save_and_load_roundtrip(fitted, tmp_path):
+    u, _, _, v = fitted
+    p = tmp_path / "valuer.joblib"
+    v.save(p)
+    v2 = Valuer.load(p)
+    assert v.value(u.records[:50]) == v2.value(u.records[:50])
+
+
+def test_arbitrary_alpha_supported_and_invalid_rejected(fitted):
+    from datetime import date
+    from valuation.curve import NelsonSiegel
+    u, X, y, v = fitted
+    lo, med, hi = v.bank.interval(X[:30], 0.12)
+    assert np.all((lo <= med) & (med <= hi))
+    obs = np.flatnonzero(u.observed)
+    h = len(obs) // 2
+    v12 = Valuer(u.curve, u.settle, alpha=0.12, seed=11).fit(X[obs[:h]], y[obs[:h]], X[obs[h:]], y[obs[h:]])
+    lo2, med2, hi2, _ = v12.predict_spreads(X[:30])
+    assert np.all((0.0 <= lo2) & (lo2 <= med2) & (med2 <= hi2))
+    with pytest.raises(ValueError, match="alpha"):
+        Valuer(NelsonSiegel(), date(2026, 12, 1), alpha=1.2)
+
+
+def test_monotone_spread_vs_rating(fitted):
+    _, X, _, v = fitted
+    base_row = np.median(X, axis=0)
+    for sec in range(6):
+        grid = np.tile(base_row, (8, 1))
+        grid[:, 0] = np.arange(1, 9, dtype=float)
+        grid[:, 1] = float(sec)
+        _, med, _, _ = v.predict_spreads(grid)
+        assert np.all(np.diff(med) >= -1e-12)
+
+
+def test_in_support_flags_extreme_size_and_coupon(fitted):
+    from datetime import timedelta
+    from valuation.instruments import Bond
+    u, *_ , v = fitted
+    tiny_size = BondRecord(Bond(u.settle + timedelta(days=5 * 365), 0.09, 2), 4, 1, 0.5, 1, 10.0, 10)
+    huge_cpn = BondRecord(Bond(u.settle + timedelta(days=5 * 365), 0.45, 2), 4, 1, 500.0, 1, 10.0, 10)
+    out = v.value([tiny_size, huge_cpn])
+    assert out[0].in_support is False and out[1].in_support is False
