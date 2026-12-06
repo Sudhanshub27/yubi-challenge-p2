@@ -3,7 +3,7 @@
 - **Candidate Name:** Sudhanshu Batra
 - **Institution & Roll Identifier:** VIT Vellore | 23BBS0133
 - **GitHub Repository Link:** https://github.com/Sudhanshub27/yubi-challenge-p2
-- **Target Commit Hash:** e6834568db6e1251956005cd6301790d8129a371
+- **Target Commit Hash:** ba9e6eeb3ea54d1de3b8b47cf962822fa895c3ab
 
 ## 1. Problem Definition
 Illiquid bonds trade rarely and lack reliable quotes. We infer fair clean prices from comparable recently traded bonds with a finite-sample confidence interval.
